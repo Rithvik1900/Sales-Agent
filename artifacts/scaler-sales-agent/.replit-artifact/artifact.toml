@@ -1,0 +1,21 @@
+kind = "web"
+previewPath = "/"
+title = "Scaler Sales Agent"
+version = "1.0.0"
+id = "artifacts/scaler-sales-agent"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22186
+
+[services.development]
+run = "bash /home/runner/workspace/artifacts/scaler-sales-agent/start.sh"
+
+[services.env]
+PORT = "22186"
