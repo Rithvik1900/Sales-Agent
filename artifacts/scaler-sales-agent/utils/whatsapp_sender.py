@@ -163,11 +163,11 @@ def get_public_pdf_url(filename: str) -> str | None:
     for candidate in os.environ.get("REPLIT_DOMAINS", "").split(","):
         candidate = candidate.strip()
         if candidate.endswith(".replit.app"):
-            return f"https://{candidate}/static/pdfs/{filename}"
+            return f"https://{candidate}/app/static/pdfs/{filename}"
 
     # Fall back to the dev domain (works inside Replit's internal network)
     dev_domain = os.environ.get("REPLIT_DEV_DOMAIN", "").strip()
     if dev_domain:
-        return f"https://{dev_domain}/static/pdfs/{filename}"
+        return f"https://{dev_domain}/app/static/pdfs/{filename}"
 
     return None
