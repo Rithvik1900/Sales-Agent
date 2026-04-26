@@ -17,5 +17,19 @@ localPort = 22186
 [services.development]
 run = "bash /home/runner/workspace/artifacts/scaler-sales-agent/start.sh"
 
+[services.production]
+
+[services.production.build]
+args = ["pip", "install", "-r", "artifacts/scaler-sales-agent/requirements.txt", "-q", "--timeout", "300"]
+
+[services.production.run]
+args = ["streamlit", "run", "artifacts/scaler-sales-agent/app.py", "--server.port=22186", "--server.address=0.0.0.0", "--server.headless=true", "--server.enableCORS=false", "--server.enableXsrfProtection=false", "--server.enableStaticServing=true", "--browser.gatherUsageStats=false"]
+
+[services.production.run.env]
+PORT = "22186"
+
+[services.production.health.startup]
+path = "/_stcore/health"
+
 [services.env]
 PORT = "22186"
