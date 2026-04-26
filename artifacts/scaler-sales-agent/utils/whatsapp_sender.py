@@ -1,6 +1,5 @@
 import os
-import requests
-from pathlib import Path
+import urllib.parse
 
 
 def _get_twilio_client():
@@ -28,6 +27,15 @@ def _normalize_to(number: str) -> str:
     return number
 
 
+def build_wame_link(to_number: str, message: str) -> str:
+    """Build a wa.me deep-link that opens WhatsApp with a pre-filled message."""
+    clean = to_number.lstrip("whatsapp:").strip().replace(" ", "")
+    if not clean.startswith("+"):
+        clean = "+" + clean
+    encoded = urllib.parse.quote(message, safe="")
+    return f"https://wa.me/{clean.lstrip('+')}?text={encoded}"
+
+
 def send_whatsapp_message(to_number: str, message: str) -> dict:
     """Send a WhatsApp text message via Twilio."""
     try:
@@ -52,8 +60,11 @@ def send_whatsapp_pdf(
     """
     Send a PDF via Twilio WhatsApp.
     Primary: attach via media_url (requires public HTTPS URL).
-    Fallback: send wa.me link in message body.
+    Fallback 1: send cover message + URL in the body text.
+    Fallback 2: return a wa.me deep-link so the BDA can share manually.
     """
+    wame_link = build_wame_link(to_number, cover_message) if to_number else None
+
     try:
         client = _get_twilio_client()
 
@@ -70,24 +81,38 @@ def send_whatsapp_pdf(
                     "method": "twilio_attachment",
                     "sid": msg.sid,
                     "status": msg.status,
+                    "wame_link": wame_link,
                 }
             except Exception as attach_err:
-                fallback_msg = (
+                # Fallback 1: text message with PDF link
+                fallback_body = (
                     f"{cover_message}\n\n"
-                    f"📎 Your personalised Scaler report: {public_pdf_url}"
+                    f"📎 View your personalised Scaler report:\n{public_pdf_url}"
                 )
-                msg = client.messages.create(
-                    from_=_get_twilio_from(),
-                    to=_normalize_to(to_number),
-                    body=fallback_msg,
-                )
-                return {
-                    "success": True,
-                    "method": "twilio_link_fallback",
-                    "sid": msg.sid,
-                    "status": msg.status,
-                    "attachment_error": str(attach_err),
-                }
+                try:
+                    msg = client.messages.create(
+                        from_=_get_twilio_from(),
+                        to=_normalize_to(to_number),
+                        body=fallback_body,
+                    )
+                    return {
+                        "success": True,
+                        "method": "twilio_link_fallback",
+                        "sid": msg.sid,
+                        "status": msg.status,
+                        "attachment_error": str(attach_err),
+                        "wame_link": wame_link,
+                        "pdf_url": public_pdf_url,
+                    }
+                except Exception as text_err:
+                    # Fallback 2: wa.me deep-link for manual sharing
+                    return {
+                        "success": False,
+                        "method": "wame_manual_fallback",
+                        "error": str(text_err),
+                        "wame_link": wame_link,
+                        "pdf_url": public_pdf_url,
+                    }
         else:
             msg = client.messages.create(
                 from_=_get_twilio_from(),
@@ -99,11 +124,17 @@ def send_whatsapp_pdf(
                 "method": "message_only",
                 "sid": msg.sid,
                 "status": msg.status,
+                "wame_link": wame_link,
                 "note": "No public URL available for PDF attachment.",
             }
 
     except Exception as e:
-        return {"success": False, "error": str(e)}
+        return {
+            "success": False,
+            "method": "wame_manual_fallback",
+            "error": str(e),
+            "wame_link": wame_link,
+        }
 
 
 def get_public_pdf_url(filename: str) -> str | None:

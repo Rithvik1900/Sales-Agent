@@ -114,6 +114,7 @@ def init_session_state():
         "pdf_filename": None,
         "pdf_html": None,
         "cover_message": None,
+        "cover_editing_mode": False,
         "pdf_approved": False,
         "pdf_skipped": False,
         "pdf_sent": False,
@@ -454,18 +455,39 @@ def show_pdf_approval_gate():
     st.markdown("*This message will be sent to the lead alongside the PDF.*")
 
     if not st.session_state.pdf_approved and not st.session_state.pdf_skipped:
-        edited_cover = st.text_area(
-            "Cover message (editable):",
-            value=cover_message,
-            height=120,
-            key="cover_msg_edit",
-        )
-        st.session_state.cover_message = edited_cover
+        if st.session_state.cover_editing_mode:
+            edited_cover = st.text_area(
+                "Edit cover message:",
+                value=st.session_state.cover_message,
+                height=120,
+                key="cover_msg_edit",
+            )
+            col_save, col_cancel = st.columns([1, 1])
+            with col_save:
+                if st.button("💾 Save Changes", use_container_width=True):
+                    st.session_state.cover_message = edited_cover
+                    st.session_state.cover_editing_mode = False
+                    st.rerun()
+            with col_cancel:
+                if st.button("✗ Cancel", use_container_width=True):
+                    st.session_state.cover_editing_mode = False
+                    st.rerun()
+        else:
+            st.markdown(f'<div class="nudge-card" style="border-color:#888;">{st.session_state.cover_message}</div>', unsafe_allow_html=True)
+            if st.button("✏️ Edit Message", use_container_width=True):
+                st.session_state.cover_editing_mode = True
+                st.rerun()
     else:
         st.markdown(f"> {st.session_state.cover_message}")
     st.markdown("</div>", unsafe_allow_html=True)
 
-    if not st.session_state.pdf_approved and not st.session_state.pdf_skipped:
+    def _reset_pdf():
+        for k in ["pdf_data", "pdf_bytes", "pdf_filename", "pdf_html", "cover_message", "cover_editing_mode"]:
+            st.session_state[k] = None
+        for k in ["pdf_approved", "pdf_skipped", "pdf_sent"]:
+            st.session_state[k] = False
+
+    if not st.session_state.pdf_approved and not st.session_state.pdf_skipped and not st.session_state.cover_editing_mode:
         st.markdown("### ✅ Action")
         col_approve, col_skip = st.columns([2, 1])
 
@@ -479,31 +501,34 @@ def show_pdf_approval_gate():
                 st.rerun()
 
     elif st.session_state.pdf_approved:
-        if st.session_state.pdf_sent:
-            send_result = getattr(st.session_state, "pdf_send_result", {})
-            method = send_result.get("method", "unknown")
+        send_result = getattr(st.session_state, "pdf_send_result", {})
+        method = send_result.get("method", "unknown")
+        wame_link = send_result.get("wame_link")
+        pdf_url = send_result.get("pdf_url") or getattr(st.session_state, "pdf_public_url", None)
+
+        if st.session_state.pdf_sent or method in ("twilio_attachment", "twilio_link_fallback"):
             sid = send_result.get("sid", "N/A")
             st.success(f"✅ PDF sent to lead ({st.session_state.lead_number}) via WhatsApp! Method: {method}, SID: {sid}")
+            if method == "twilio_link_fallback" and pdf_url:
+                st.info(f"📎 PDF link included in message: {pdf_url}")
         else:
-            err = getattr(st.session_state, "pdf_send_error", "Unknown error")
-            st.warning(f"⚠️ WhatsApp delivery failed: {err}")
-            st.info("The PDF has been generated. You can download it above and share manually.")
-            public_url = getattr(st.session_state, "pdf_public_url", None)
-            if public_url:
-                st.info(f"PDF URL: {public_url}")
+            err = send_result.get("error", "Unknown error")
+            st.warning(f"⚠️ Automatic WhatsApp delivery failed: {err}")
+            st.markdown("**Fallback options — share manually:**")
+            if wame_link:
+                st.markdown(f"**[📱 Open WhatsApp to send manually]({wame_link})**")
+                st.code(wame_link, language=None)
+            if pdf_url:
+                st.info(f"📎 PDF link to share: {pdf_url}")
 
         if st.button("🔄 Generate Another PDF", use_container_width=True):
-            for k in ["pdf_data", "pdf_bytes", "pdf_filename", "pdf_html",
-                      "cover_message", "pdf_approved", "pdf_skipped", "pdf_sent"]:
-                st.session_state[k] = None if k not in ["pdf_approved", "pdf_skipped", "pdf_sent"] else False
+            _reset_pdf()
             st.rerun()
 
     elif st.session_state.pdf_skipped:
         st.info("Skipped — nothing was sent to the lead. The PDF is still available for download above.")
         if st.button("🔄 Generate Another PDF", use_container_width=True):
-            for k in ["pdf_data", "pdf_bytes", "pdf_filename", "pdf_html",
-                      "cover_message", "pdf_approved", "pdf_skipped", "pdf_sent"]:
-                st.session_state[k] = None if k not in ["pdf_approved", "pdf_skipped", "pdf_sent"] else False
+            _reset_pdf()
             st.rerun()
 
 
@@ -524,8 +549,10 @@ def _send_pdf_to_lead():
         )
 
     st.session_state.pdf_send_result = result
-    st.session_state.pdf_sent = result.get("success", False)
-    if not result.get("success"):
+    method = result.get("method", "")
+    twilio_sent = method in ("twilio_attachment", "twilio_link_fallback", "message_only")
+    st.session_state.pdf_sent = result.get("success", False) and twilio_sent
+    if not st.session_state.pdf_sent:
         st.session_state.pdf_send_error = result.get("error", "Unknown error")
 
     st.rerun()
