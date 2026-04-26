@@ -42,6 +42,16 @@ def build_wame_link(to_number: str, message: str, pdf_url: str | None = None) ->
     return f"https://wa.me/{clean.lstrip('+')}?text={encoded}"
 
 
+_TWILIO_MAX_CHARS = 1550  # Twilio hard limit is 1600; keep 50 chars buffer
+
+
+def _safe_truncate(text: str, max_chars: int = _TWILIO_MAX_CHARS) -> str:
+    """Truncate message to fit within Twilio's character limit."""
+    if len(text) <= max_chars:
+        return text
+    return text[: max_chars - 3] + "..."
+
+
 def send_whatsapp_message(to_number: str, message: str) -> dict:
     """Send a WhatsApp text message via Twilio."""
     try:
@@ -49,7 +59,7 @@ def send_whatsapp_message(to_number: str, message: str) -> dict:
         msg = client.messages.create(
             from_=_get_twilio_from(),
             to=_normalize_to(to_number),
-            body=message,
+            body=_safe_truncate(message),
         )
         return {"success": True, "sid": msg.sid, "status": msg.status}
     except Exception as e:
@@ -91,7 +101,7 @@ def send_whatsapp_pdf(
                 }
             except Exception as attach_err:
                 # Fallback 1: text message with PDF link
-                fallback_body = (
+                fallback_body = _safe_truncate(
                     f"{cover_message}\n\n"
                     f"📎 View your personalised Scaler report:\n{public_pdf_url}"
                 )

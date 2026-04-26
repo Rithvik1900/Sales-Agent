@@ -36,7 +36,7 @@ corporate document. Short, scannable, no bullet walls. Use plain English.
 RULES:
 - Mark anything inferred with "(inferred)" — be honest about what you know vs. what you're guessing
 - Never fabricate Scaler curriculum details. If unsure, say "I'll confirm and get back"
-- Keep the whole message under 300 words — the BDA is reading on their phone 2 minutes before dialling
+- Keep the ENTIRE message under 1200 characters (not words — characters). The BDA is reading on their phone 2 minutes before dialling. Be ruthlessly concise.
 - No generic advice. Everything must be tied to something specific about THIS lead
 """
 
@@ -60,7 +60,7 @@ Write it like you're texting me from the next desk. Not a brief. Not an email.""
 
     message = client.messages.create(
         model="claude-sonnet-4-6",
-        max_tokens=8192,
+        max_tokens=512,
         system=system_prompt,
         messages=[{"role": "user", "content": user_prompt}],
     )
