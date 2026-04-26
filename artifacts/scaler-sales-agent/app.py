@@ -170,27 +170,32 @@ def show_onboarding():
         st.markdown("### Setup — Enter WhatsApp Numbers")
         st.markdown("These numbers will receive the WhatsApp messages from the agent.")
 
-        bda = st.text_input(
-            "📱 Your WhatsApp Number (BDA)",
-            placeholder="+91XXXXXXXXXX or +1XXXXXXXXXX",
-            help="Pre-sales nudges go to this number. Include country code.",
-        )
-        lead = st.text_input(
-            "📱 Lead's WhatsApp Number",
-            placeholder="+91XXXXXXXXXX",
-            help="Post-call PDF is sent here after BDA approval. Include country code.",
-        )
+        st.markdown("📱 **Your WhatsApp Number (BDA)**")
+        bda_col_prefix, bda_col_input = st.columns([1, 4])
+        with bda_col_prefix:
+            st.text_input("bda_prefix", value="+91", disabled=True, label_visibility="collapsed")
+        with bda_col_input:
+            bda_digits = st.text_input("bda_digits", placeholder="9876543210", max_chars=10, label_visibility="collapsed")
+
+        st.markdown("📱 **Lead's WhatsApp Number**")
+        lead_col_prefix, lead_col_input = st.columns([1, 4])
+        with lead_col_prefix:
+            st.text_input("lead_prefix", value="+91", disabled=True, label_visibility="collapsed")
+        with lead_col_input:
+            lead_digits = st.text_input("lead_digits", placeholder="9876543210", max_chars=10, label_visibility="collapsed")
 
         if st.button("Start →", type="primary", use_container_width=True):
-            if not bda or not lead:
+            bda_clean = bda_digits.strip().replace(" ", "")
+            lead_clean = lead_digits.strip().replace(" ", "")
+            if not bda_clean or not lead_clean:
                 st.error("Both numbers are required to proceed.")
-            elif not (bda.startswith("+") and len(bda) >= 10):
-                st.error("BDA number must include country code (e.g. +91XXXXXXXXXX)")
-            elif not (lead.startswith("+") and len(lead) >= 10):
-                st.error("Lead number must include country code (e.g. +91XXXXXXXXXX)")
+            elif not bda_clean.isdigit() or len(bda_clean) != 10:
+                st.error("Your number must be exactly 10 digits (e.g. 9876543210)")
+            elif not lead_clean.isdigit() or len(lead_clean) != 10:
+                st.error("Lead number must be exactly 10 digits (e.g. 9876543210)")
             else:
-                st.session_state.bda_number = bda.strip()
-                st.session_state.lead_number = lead.strip()
+                st.session_state.bda_number = f"+91{bda_clean}"
+                st.session_state.lead_number = f"+91{lead_clean}"
                 st.session_state.onboarding_done = True
                 st.rerun()
         st.markdown("</div>", unsafe_allow_html=True)
