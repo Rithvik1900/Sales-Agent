@@ -126,12 +126,34 @@ def init_session_state():
             st.session_state[k] = v
 
 
+def check_ai_integration():
+    """Warn early if the Replit Anthropic AI integration env vars are absent."""
+    base_url = os.environ.get("AI_INTEGRATIONS_ANTHROPIC_BASE_URL")
+    api_key = os.environ.get("AI_INTEGRATIONS_ANTHROPIC_API_KEY")
+    if not base_url and not api_key:
+        st.warning(
+            "⚠️ **Replit Anthropic integration not detected.** "
+            "Add the Anthropic AI integration from the Replit integrations panel so the app can "
+            "call Claude. The environment variables `AI_INTEGRATIONS_ANTHROPIC_BASE_URL` and "
+            "`AI_INTEGRATIONS_ANTHROPIC_API_KEY` must be set.",
+            icon="🤖",
+        )
+
+
 def get_scaler_knowledge():
     if not st.session_state.scaler_knowledge:
         with st.spinner("Loading Scaler program data from scaler.com..."):
             from utils.scaler_scraper import get_scaler_knowledge as _get
             st.session_state.scaler_knowledge = _get()
     return st.session_state.scaler_knowledge
+
+
+def preload_scaler_knowledge():
+    """Eagerly load Scaler curriculum data at app startup."""
+    if not st.session_state.scaler_knowledge:
+        with st.spinner("Fetching Scaler curriculum data at startup..."):
+            from utils.scaler_scraper import get_scaler_knowledge as _get
+            st.session_state.scaler_knowledge = _get()
 
 
 def show_onboarding():
@@ -509,8 +531,13 @@ def show_pdf_approval_gate():
         if st.session_state.pdf_sent or method in ("twilio_attachment", "twilio_link_fallback"):
             sid = send_result.get("sid", "N/A")
             st.success(f"✅ PDF sent to lead ({st.session_state.lead_number}) via WhatsApp! Method: {method}, SID: {sid}")
-            if method == "twilio_link_fallback" and pdf_url:
-                st.info(f"📎 PDF link included in message: {pdf_url}")
+            if method == "twilio_link_fallback":
+                if pdf_url:
+                    st.info(f"📎 PDF link included in message: {pdf_url}")
+                if wame_link:
+                    st.markdown("**Backup — open WhatsApp to share manually if needed:**")
+                    st.markdown(f"**[📱 Open WhatsApp with pre-filled message]({wame_link})**")
+                    st.code(wame_link, language=None)
         else:
             err = send_result.get("error", "Unknown error")
             st.warning(f"⚠️ Automatic WhatsApp delivery failed: {err}")
@@ -589,6 +616,8 @@ def show_main_app():
 
 def main():
     init_session_state()
+    check_ai_integration()
+    preload_scaler_knowledge()
 
     if not st.session_state.onboarding_done:
         show_onboarding()
