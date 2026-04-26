@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "e_XpOfc2ommMU3Z733eLf"
+uri = "file://artifacts/scaler-sales-agent/README.md"
+type = "text"
+title = "Scaler Sales Agent README"

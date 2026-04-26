@@ -1,13 +1,19 @@
 # Scaler Sales Agent
 
-## What you built
+## 1. What you built
 
-A Streamlit app that supercharges Scaler BDAs at two drop-off points: before the call and after it. Pre-call, it takes a lead's profile (name, company, years of experience, intent, LinkedIn background) and generates a short, scannable WhatsApp briefing for the BDA — persona, angles, objections, and an opening hook — sent automatically via Twilio. Post-call, it accepts either a text transcript or a call recording (transcribed with OpenAI Whisper tiny model), extracts the lead's open questions, and generates a 2–3 page branded PDF that addresses each question using real curriculum data scraped from scaler.com. The PDF layout and framing differ by lead archetype (career switcher, senior explorer, fresh graduate) — not just the copy, but the section order, accent colour, and information hierarchy. Every lead-facing send goes through a BDA Approve / Edit / Skip gate before firing via Twilio WhatsApp.
+A full-stack sales enablement tool for Scaler's BDA team with two flows. Before a call, the BDA enters the lead's profile and LinkedIn background — the agent scrapes current Scaler program details, runs them through Claude, and sends a WhatsApp nudge to the BDA's phone with a persona read, 2–3 resonance angles, likely objections, and a suggested opening hook. After the call, the BDA uploads the recording (Whisper transcribes it) or pastes the transcript — Claude classifies the lead as a career switcher, senior explorer, or fresh graduate, generates a fully branded PDF personalised to that archetype, the BDA reviews and approves it, and it's sent to the lead's WhatsApp as an attachment. A third tab lets BDAs generate and compare all three persona PDFs side by side to pick the best framing before sending.
 
-## One failure I found
+---
 
-When the lead's transcript is very short (under 5 lines), Claude sometimes fails to extract meaningful questions and instead generates generic Scaler marketing copy as "answers." The PDF looks polished but reads like a brochure — the personalisation collapses. Root cause: the question-extraction prompt needs a minimum-content guard.
+## 2. One failure
 
-## Scale plan
+**Input:** transcript under 5 lines — lead said very little on the call.
 
-At 100,000 leads per month, two things break first: (1) Whisper transcription — running the tiny model locally per request is ~15–30 seconds and single-threaded; at scale this needs a dedicated async transcription queue (AWS Transcribe or a Celery + GPU worker). (2) WeasyPrint PDF generation — it's CPU-heavy and blocking; Streamlit's single-process model means concurrent users queue up. Fix: move PDF generation to a background job queue with pre-signed S3 URLs for delivery, decoupled from the Streamlit session.
+Claude fails to extract real questions and fills the PDF with generic Scaler marketing copy instead. The document looks polished but reads like a brochure. The personalisation only works when there's something specific in the transcript to personalise against.
+
+---
+
+## 3. Scale plan
+
+The first thing to break is Whisper running synchronously inside the Streamlit process. At 100k leads a month, even 10 concurrent BDA sessions uploading audio will block each other — Whisper on CPU takes 30–60 seconds per file and Streamlit's threading model isn't built for this. Move transcription to an async job queue or a managed API. The second constraint is PDF storage: files are written to the local container filesystem, which is wiped on every redeploy. Those move to object storage before any team-wide rollout. WeasyPrint PDF generation is also CPU-heavy and blocking — at real scale it joins the same job queue.
