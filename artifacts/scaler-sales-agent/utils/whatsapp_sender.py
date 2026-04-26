@@ -27,12 +27,18 @@ def _normalize_to(number: str) -> str:
     return number
 
 
-def build_wame_link(to_number: str, message: str) -> str:
-    """Build a wa.me deep-link that opens WhatsApp with a pre-filled message."""
+def build_wame_link(to_number: str, message: str, pdf_url: str | None = None) -> str:
+    """Build a wa.me deep-link that opens WhatsApp with a pre-filled message.
+
+    If pdf_url is provided it is appended so the recipient can access the PDF.
+    """
     clean = to_number.lstrip("whatsapp:").strip().replace(" ", "")
     if not clean.startswith("+"):
         clean = "+" + clean
-    encoded = urllib.parse.quote(message, safe="")
+    full_message = message
+    if pdf_url:
+        full_message = f"{message}\n\n📎 Your personalised Scaler report:\n{pdf_url}"
+    encoded = urllib.parse.quote(full_message, safe="")
     return f"https://wa.me/{clean.lstrip('+')}?text={encoded}"
 
 
@@ -63,7 +69,7 @@ def send_whatsapp_pdf(
     Fallback 1: send cover message + URL in the body text.
     Fallback 2: return a wa.me deep-link so the BDA can share manually.
     """
-    wame_link = build_wame_link(to_number, cover_message) if to_number else None
+    wame_link = build_wame_link(to_number, cover_message, pdf_url=public_pdf_url) if to_number else None
 
     try:
         client = _get_twilio_client()
@@ -142,4 +148,4 @@ def get_public_pdf_url(filename: str) -> str | None:
     domain = os.environ.get("REPLIT_DEV_DOMAIN") or os.environ.get("REPLIT_DOMAINS", "").split(",")[0].strip()
     if not domain:
         return None
-    return f"https://{domain}/app/static/pdfs/{filename}"
+    return f"https://{domain}/static/pdfs/{filename}"
