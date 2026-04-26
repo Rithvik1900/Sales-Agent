@@ -734,21 +734,40 @@ def show_compare_tab():
         generate_all = st.button(label, type="primary", use_container_width=True)
 
     if generate_all:
+        import concurrent.futures
+
         st.session_state.compare_pdfs = {}
         knowledge = get_scaler_knowledge()
 
-        cols = st.columns(3)
         persona_keys = list(PERSONA_CONFIG.keys())
 
+        cols = st.columns(3)
+        col_status = {}
         for i, persona_key in enumerate(persona_keys):
             cfg = PERSONA_CONFIG[persona_key]
             with cols[i]:
-                with st.spinner(f"Generating {cfg['icon']} {cfg['label']} PDF…"):
-                    try:
-                        result = _generate_one_persona_pdf(persona_key, knowledge)
-                        st.session_state.compare_pdfs[persona_key] = result
-                    except Exception as e:
-                        st.error(f"Failed to generate {cfg['label']} PDF: {e}")
+                col_status[persona_key] = st.empty()
+                col_status[persona_key].info(
+                    f"{cfg['icon']} **{cfg['label']}**\n\nGenerating PDF…"
+                )
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
+            future_to_key = {
+                executor.submit(_generate_one_persona_pdf, pk, knowledge): pk
+                for pk in persona_keys
+            }
+            for future in concurrent.futures.as_completed(future_to_key):
+                pk = future_to_key[future]
+                cfg = PERSONA_CONFIG[pk]
+                try:
+                    st.session_state.compare_pdfs[pk] = future.result()
+                    col_status[pk].success(
+                        f"{cfg['icon']} **{cfg['label']}**\n\nPDF ready ✅"
+                    )
+                except Exception as e:
+                    col_status[pk].error(
+                        f"{cfg['icon']} **{cfg['label']}**\n\nFailed: {e}"
+                    )
 
         st.rerun()
 
