@@ -4,6 +4,98 @@ import base64
 import json
 from pathlib import Path
 
+DEMO_PROFILES = {
+    "career_switcher": {
+        "name": "Rohan Sharma",
+        "company": "TCS",
+        "years_exp": 4,
+        "intent": "Wants to transition to a product company, targeting AI/ML engineering roles at startups and mid-size tech companies",
+        "linkedin": "B.Tech CSE from VIT 2019, SDE-2 at TCS for 4 years on banking core systems, no product company experience",
+    },
+    "senior_explorer": {
+        "name": "Priya Mehta",
+        "company": "Google",
+        "years_exp": 7,
+        "intent": "SDE-II at Google exploring structured learning in system design and ML to move to Staff Engineer track",
+        "linkedin": "IIT Bombay CS 2016, 3 years at Flipkart, 4 years at Google on Search infrastructure",
+    },
+    "fresh_graduate": {
+        "name": "Arjun Patel",
+        "company": "LNCT Bhopal (final year)",
+        "years_exp": 0,
+        "intent": "Final year student wanting to break into FAANG or top product companies, currently no job offer",
+        "linkedin": "B.Tech IT from LNCT Bhopal 2024, 2-month internship at a local startup, minimal DSA practice",
+    },
+}
+
+DEMO_TRANSCRIPTS = {
+    "career_switcher": (
+        "BDA: Hey Rohan, thanks for picking up! I wanted to follow up on your interest in Scaler.\n"
+        "Rohan: Yeah sure, I've been looking at it. I'm at TCS for 4 years now and feeling stuck. Same kind of work, not learning much.\n"
+        "BDA: Totally get that. What kind of roles are you targeting?\n"
+        "Rohan: I want to get into a product company. Maybe ML or data stuff. But is it too late at 4 years of experience?\n"
+        "BDA: Not at all. What's your main concern?\n"
+        "Rohan: Honestly? Money. I'm earning okay now. If I spend 6 months studying and it doesn't work out, that's a big risk. Also the fees — 3-4 lakhs is not small money.\n"
+        "BDA: Understood. Have you started DSA practice?\n"
+        "Rohan: I do LeetCode sometimes but not consistently. Maybe 50-60 problems. I need structure, that's the problem.\n"
+        "BDA: What companies are you targeting?\n"
+        "Rohan: Even a good Series B startup paying 25-30 LPA would be amazing. From TCS I'm at 12 LPA. The jump would be life-changing.\n"
+        "Rohan: Do people actually get placed through Scaler or is it just marketing?"
+    ),
+    "senior_explorer": (
+        "BDA: Hi Priya, hope I'm not catching you at a bad time!\n"
+        "Priya: No it's fine, I have 15 minutes between meetings. You said this was about Scaler's advanced program?\n"
+        "BDA: Yes exactly. Given your background at Google, what drew your interest?\n"
+        "Priya: I'm a SDE-II and I want to move to the Staff track. My manager says I need more breadth — system design, ML systems, not just Search infra. I want something structured.\n"
+        "BDA: What have you tried so far?\n"
+        "Priya: I've read DDIA, done a few Coursera courses. But they're too theoretical. I want to work on actual hard problems with people at my level. The Coursera cohort was mostly juniors.\n"
+        "BDA: So peer quality is important to you.\n"
+        "Priya: Critical. I don't want to pay for something where I'm the most senior person in the room.\n"
+        "BDA: What about time commitment?\n"
+        "Priya: That's my other concern. If it's 20 hours a week I can't do it. What's the real time commitment?\n"
+        "Priya: And honestly — is the credential or the actual learning more important to you?\n"
+        "Priya: Learning, 100%. I don't need a certificate. Google doesn't care. I need to actually level up.\n"
+        "Priya: What would make this a no-brainer? Concrete evidence that your alumni at Staff/L6 level exist and got there through Scaler. Real names or companies, not marketing fluff."
+    ),
+    "fresh_graduate": (
+        "BDA: Hi Arjun! Thanks for connecting. Final year at LNCT?\n"
+        "Arjun: Yes bhaiya, final year only. Placements were not great this year at our college. Most offers were 3.5 to 4 LPA service companies.\n"
+        "BDA: What kind of job are you targeting?\n"
+        "Arjun: I want to get into a product company. At least 8-10 LPA. But honestly I don't know if that's realistic from my college. My DSA is weak.\n"
+        "BDA: How much time do you have?\n"
+        "Arjun: I graduate in May. I have about 6 months. But bhaiya, fees is a big problem. My parents are worried. They think I should just take the 4 LPA offer. My father works in a bank. 3-4 lakh is a lot for our family.\n"
+        "BDA: That's a real concern. Has your family heard of income share or loan options?\n"
+        "Arjun: No, they don't know about this. My father will want to know — what if I don't get a job? Then we paid 3 lakh for nothing. That's his worry.\n"
+        "Arjun: Even Amazon or Flipkart would be amazing. My friend from IIT got into Flipkart at 18 LPA. I know I'm not from IIT but I want to try. Is it even possible?\n"
+        "BDA: Absolutely possible. Are you willing to commit 6 months seriously?\n"
+        "Arjun: Yes bhaiya, I'm ready to work hard. I just need structure and some reassurance for my parents."
+    ),
+}
+
+PERSONA_CONFIG = {
+    "career_switcher": {
+        "label": "Career Switcher",
+        "icon": "🚀",
+        "color": "#E55A00",
+        "bg": "#FFF5EE",
+        "border": "#E55A00",
+    },
+    "senior_explorer": {
+        "label": "Senior Explorer",
+        "icon": "🔬",
+        "color": "#7C3AED",
+        "bg": "#F5F0FF",
+        "border": "#7C3AED",
+    },
+    "fresh_graduate": {
+        "label": "Fresh Graduate",
+        "icon": "🌱",
+        "color": "#00AA55",
+        "bg": "#F0FFF4",
+        "border": "#00AA55",
+    },
+}
+
 st.set_page_config(
     page_title="Scaler Sales Agent",
     page_icon="🎯",
@@ -120,6 +212,8 @@ def init_session_state():
         "pdf_sent": False,
         "transcript_text": None,
         "scaler_knowledge": None,
+        "compare_pdfs": {},
+        "switch_to_approval": False,
     }
     for k, v in defaults.items():
         if k not in st.session_state:
@@ -589,6 +683,158 @@ def _send_pdf_to_lead():
     st.rerun()
 
 
+def _generate_one_persona_pdf(persona_key: str, knowledge: str) -> dict:
+    """Generate PDF data + bytes + html for a single persona using demo data."""
+    from utils.claude_client import generate_pdf_content
+    from utils.pdf_generator import generate_pdf
+
+    profile = DEMO_PROFILES[persona_key]
+    transcript = DEMO_TRANSCRIPTS[persona_key]
+
+    pdf_data = generate_pdf_content(
+        lead_name=profile["name"],
+        current_company=profile["company"],
+        years_exp=profile["years_exp"],
+        intent_goal=profile["intent"],
+        linkedin_background=profile["linkedin"],
+        transcript=transcript,
+        scaler_knowledge=knowledge,
+    )
+    pdf_bytes, pdf_filename, pdf_html = generate_pdf(pdf_data, profile["name"])
+    cover_message = pdf_data.get("cover_message", "")
+    return {
+        "pdf_data": pdf_data,
+        "pdf_bytes": pdf_bytes,
+        "pdf_filename": pdf_filename,
+        "pdf_html": pdf_html,
+        "cover_message": cover_message,
+    }
+
+
+def show_compare_tab():
+    st.markdown("""
+    <div class="card">
+        <span class="step-badge">FEATURE 3</span>
+        <h2 style="margin: 8px 0 4px; color: #1A1A2E;">Side-by-Side Persona Comparison</h2>
+        <p style="color: #666; font-size: 14px;">
+            Generate all three persona PDFs simultaneously using pre-built demo profiles.
+            Compare how personalisation differences — accent colours, hero headline, section order,
+            and content framing — vary across archetypes. Then select one to push through the
+            approval and WhatsApp send flow.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    compare_pdfs = st.session_state.compare_pdfs
+    all_generated = all(k in compare_pdfs for k in PERSONA_CONFIG)
+
+    col_btn, _, _ = st.columns([1, 1, 1])
+    with col_btn:
+        label = "🔄 Regenerate All 3 Persona PDFs" if all_generated else "✨ Generate All 3 Persona PDFs"
+        generate_all = st.button(label, type="primary", use_container_width=True)
+
+    if generate_all:
+        st.session_state.compare_pdfs = {}
+        knowledge = get_scaler_knowledge()
+
+        cols = st.columns(3)
+        persona_keys = list(PERSONA_CONFIG.keys())
+
+        for i, persona_key in enumerate(persona_keys):
+            cfg = PERSONA_CONFIG[persona_key]
+            with cols[i]:
+                with st.spinner(f"Generating {cfg['icon']} {cfg['label']} PDF…"):
+                    try:
+                        result = _generate_one_persona_pdf(persona_key, knowledge)
+                        st.session_state.compare_pdfs[persona_key] = result
+                    except Exception as e:
+                        st.error(f"Failed to generate {cfg['label']} PDF: {e}")
+
+        st.rerun()
+
+    if compare_pdfs:
+        cols = st.columns(3)
+        persona_keys = list(PERSONA_CONFIG.keys())
+
+        for i, persona_key in enumerate(persona_keys):
+            if persona_key not in compare_pdfs:
+                continue
+
+            cfg = PERSONA_CONFIG[persona_key]
+            result = compare_pdfs[persona_key]
+            pdf_data = result["pdf_data"]
+            pdf_html = result["pdf_html"]
+            pdf_bytes = result["pdf_bytes"]
+            hero_headline = pdf_data.get("hero_headline", "")
+            questions = pdf_data.get("questions_extracted", [])[:3]
+            color = cfg["color"]
+            bg = cfg["bg"]
+            border = cfg["border"]
+
+            with cols[i]:
+                st.markdown(
+                    f'<div style="background:{bg}; border:2px solid {border}; border-radius:10px; '
+                    f'padding:10px 14px; margin-bottom:10px;">'
+                    f'<span style="font-size:20px">{cfg["icon"]}</span> '
+                    f'<strong style="color:{color}; font-size:15px;">{cfg["label"]}</strong>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+
+                st.markdown(
+                    f'<div style="font-size:13px; font-weight:700; color:#1A1A2E; '
+                    f'margin-bottom:8px; line-height:1.4;">{hero_headline}</div>',
+                    unsafe_allow_html=True,
+                )
+
+                if questions:
+                    st.markdown(
+                        f'<div style="font-size:11px; font-weight:700; color:{color}; '
+                        f'text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">Top Questions</div>',
+                        unsafe_allow_html=True,
+                    )
+                    for qa in questions:
+                        q = qa.get("question", "")[:80]
+                        st.markdown(
+                            f'<div style="font-size:12px; color:#444; padding:4px 0 4px 8px; '
+                            f'border-left:2px solid {color}; margin-bottom:4px;">❓ {q}</div>',
+                            unsafe_allow_html=True,
+                        )
+
+                st.markdown("<div style='margin-top:10px;'></div>", unsafe_allow_html=True)
+                st.components.v1.html(pdf_html, height=480, scrolling=True)
+
+                st.markdown("<div style='margin-top:8px;'></div>", unsafe_allow_html=True)
+                st.download_button(
+                    f"⬇️ Download PDF",
+                    data=pdf_bytes,
+                    file_name=result["pdf_filename"],
+                    mime="application/pdf",
+                    use_container_width=True,
+                    key=f"dl_{persona_key}",
+                )
+
+                if st.button(
+                    f"Select & Approve →",
+                    key=f"select_{persona_key}",
+                    use_container_width=True,
+                    type="primary",
+                ):
+                    st.session_state.pdf_data = result["pdf_data"]
+                    st.session_state.pdf_bytes = result["pdf_bytes"]
+                    st.session_state.pdf_filename = result["pdf_filename"]
+                    st.session_state.pdf_html = result["pdf_html"]
+                    st.session_state.cover_message = result["cover_message"]
+                    st.session_state.pdf_approved = False
+                    st.session_state.pdf_skipped = False
+                    st.session_state.pdf_sent = False
+                    st.session_state.cover_editing_mode = False
+                    st.session_state.switch_to_approval = True
+                    st.rerun()
+    else:
+        st.info("Click the button above to generate all three persona PDFs side by side.")
+
+
 def show_main_app():
     bda = st.session_state.bda_number
     lead = st.session_state.lead_number
@@ -609,13 +855,27 @@ def show_main_app():
         st.query_params.clear()
         st.rerun()
 
-    tab1, tab2 = st.tabs(["⚡ Pre-Sales Nudge", "📄 Post-Call PDF"])
+    if st.session_state.get("switch_to_approval"):
+        st.session_state.switch_to_approval = False
+        st.components.v1.html("""
+        <script>
+        setTimeout(function() {
+            var tabs = window.parent.document.querySelectorAll('button[role="tab"]');
+            if (tabs && tabs[1]) { tabs[1].click(); }
+        }, 300);
+        </script>
+        """, height=0)
+
+    tab1, tab2, tab3 = st.tabs(["⚡ Pre-Sales Nudge", "📄 Post-Call PDF", "🔀 Compare Personas"])
 
     with tab1:
         show_pre_sales_tab()
 
     with tab2:
         show_post_call_tab()
+
+    with tab3:
+        show_compare_tab()
 
 
 def main():
