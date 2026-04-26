@@ -1,0 +1,132 @@
+Build a full-stack web app called "Scaler Sales Agent" using Python and Streamlit. This app helps Scaler's sales team (BDAs) prepare for calls and send personalised follow-up PDFs to leads via WhatsApp.
+
+The app has two features:
+
+---
+
+FEATURE 1: Pre-Sales BDA Nudge
+
+- User inputs lead profile (name, current company, years of experience, intent/goal, LinkedIn background)
+- Claude API generates a short WhatsApp-style message for the BDA with:
+  1. Who the lead is in 2 plain English lines
+  2. Likely persona and why (mark inferences clearly)
+  3. 2-3 angles that will resonate with this specific lead
+  4. 2-3 objections to expect with one-line handles
+  5. A suggested opening hook for the call
+- Tone must be like a teammate's WhatsApp message, not a corporate memo
+- This message is sent automatically to the BDA's WhatsApp number via Twilio (no approval gate needed)
+
+---
+
+FEATURE 2: Post-Call Personalised PDF
+
+- User inputs lead profile + either:
+  A) A call transcript (text area)
+  B) An audio file upload (.mp3 or .wav)
+- If audio: transcribe using OpenAI Whisper (tiny model), extract the transcript
+- Claude API then:
+  1. Extracts all open questions and concerns the lead raised
+  2. Generates a 2-3 page personalised PDF that:
+     - Addresses each question specifically with evidence
+     - Frames Scaler's strengths through this lead's specific goals
+     - Includes ROI reasoning relevant to their profile
+     - Uses only real Scaler program facts (no fabrication)
+     - Reads and looks visibly different per lead
+- PDF is generated using WeasyPrint from HTML/CSS
+- PDF is branded with Scaler colors (orange #FF6600, dark navy #1A1A2E)
+- The hero section headline must be personalised per lead (not generic)
+- App shows BDA a preview of the PDF
+- BDA sees three buttons: Approve / Edit / Skip
+- Only on Approve does the app send the PDF to the lead's WhatsApp via Twilio
+- On Edit: show a text area where BDA can modify the covering message before sending
+- On Skip: nothing is sent
+
+---
+
+ONBOARDING SCREEN
+
+- First screen of the app asks for:
+  1. BDA's WhatsApp number (with country code)
+  2. Lead's WhatsApp number (with country code)
+- Store these in session state throughout the app
+
+---
+
+SCALER PROGRAM FACTS
+
+Hardcode these facts as a reference block injected into every Claude prompt to prevent hallucination:
+
+- Scaler Academy: 12-month program, software engineering, 0-7 YoE, ~₹3.5L
+- Scaler Data Science & ML: 12+ months
+- Scaler DevOps & Cloud: 9 months
+- For any curriculum depth not known, Claude must say "I'll confirm and get back" — never fabricate
+- Scaler has strong alumni placement in product companies
+- EMI and financing options are available but specific amounts should not be fabricated
+
+---
+
+ANTI-HALLUCINATION RULE
+
+In every Claude API call for PDF generation, include this instruction:
+"You must only use the Scaler program facts provided. If you do not have a specific answer, write 'I will confirm this detail and follow up with you personally.' Never invent curriculum details, salary figures, or placement statistics."
+
+---
+
+PERSONALISATION REQUIREMENT
+
+The three personas this will be tested with are:
+
+1. Rohan Sharma — TCS engineer, 4 YoE, wants to switch to product company, asking about ROI vs Coursera, salary jump, LLM/RAG depth
+2. Karthik Iyer — Google engineer, 9 YoE, IIT Madras, asking about cohort quality, what he'd learn that papers can't teach, instructor credibility
+3. Meera Patel — Final year student, tier-3 college, 0 YoE, asking about job guarantee, affordability, entrance test fear
+
+Each PDF must look and read visibly differently. Rohan's PDF should focus on ROI math and career transition. Karthik's should focus on peer quality and applied vs academic depth. Meera's should focus on safety net, financing, and encouragement. The hero headline must reflect each person's specific situation.
+
+---
+
+TECH STACK
+
+- Frontend: Streamlit
+- LLM: Anthropic Claude API (claude-sonnet-4-20250514)
+- Transcription: OpenAI Whisper (tiny model, runs locally)
+- PDF generation: WeasyPrint (HTML to PDF)
+- WhatsApp delivery: Twilio WhatsApp API
+- Environment variables for all API keys
+
+---
+
+ENVIRONMENT VARIABLES NEEDED
+
+ANTHROPIC_API_KEY
+TWILIO_ACCOUNT_SID
+TWILIO_AUTH_TOKEN
+TWILIO_WHATSAPP_NUMBER (format: whatsapp:+14155238886)
+
+---
+
+REQUIREMENTS.TXT must include:
+streamlit
+anthropic
+openai-whisper
+weasyprint
+twilio
+python-dotenv
+requests
+beautifulsoup4
+
+---
+
+FILE STRUCTURE:
+app.py (main Streamlit app)
+requirements.txt
+.env (for local, not committed)
+README.md (three sections: what you built, one failure, scale plan)
+
+---
+
+IMPORTANT RULES:
+- The app must work when evaluators upload their own audio file and lead profile — nothing hardcoded for the three personas
+- Every lead-facing WhatsApp send must go through the Approve/Edit/Skip gate
+- BDA-facing nudge fires automatically with no gate
+- PDF must actually be sent as a file attachment on WhatsApp via Twilio, not just a link
+- App must be fully deployable and accessible via a public URL
