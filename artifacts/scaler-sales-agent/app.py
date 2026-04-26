@@ -291,7 +291,7 @@ def show_pre_sales_tab():
 
         send_result = getattr(st.session_state, "nudge_send_result", {})
         if st.session_state.nudge_sent:
-            st.success(f"✅ Nudge sent to BDA ({st.session_state.bda_number}) via WhatsApp! SID: {send_result.get('sid', 'N/A')}")
+            st.success(f"✅ Nudge sent to BDA ({st.session_state.bda_number}) via WhatsApp!")
         else:
             err = send_result.get("error", "Unknown error")
             st.warning(f"⚠️ WhatsApp delivery failed: {err}")
@@ -529,8 +529,7 @@ def show_pdf_approval_gate():
         pdf_url = send_result.get("pdf_url") or getattr(st.session_state, "pdf_public_url", None)
 
         if st.session_state.pdf_sent or method in ("twilio_attachment", "twilio_link_fallback"):
-            sid = send_result.get("sid", "N/A")
-            st.success(f"✅ PDF sent to lead ({st.session_state.lead_number}) via WhatsApp! Method: {method}, SID: {sid}")
+            st.success(f"✅ PDF sent to lead ({st.session_state.lead_number}) via WhatsApp!")
             if method == "twilio_link_fallback":
                 if pdf_url:
                     st.info(f"📎 PDF link included in message: {pdf_url}")
